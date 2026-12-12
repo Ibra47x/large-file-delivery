@@ -1,0 +1,108 @@
+<title>__TITLE__</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;600&family=JetBrains+Mono:wght@400&display=swap">
+<style>
+/* Layout: one centered column, a single large save action over a quiet parts ledger. */
+:root{
+  --bg:#F6F5F8; --fg:#17151D; --mute:#6B6778; --line:#DCD8E4; --panel:#FFFFFF;
+  --accent:#C2480B; --ok:#1F7A4D; --bad:#B3261E; --glow:#F2C7A5;
+  --display:"Inter Tight",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#07060B; --fg:#F2EFF7; --mute:#9A97A6; --line:#2A2733; --panel:#100E16;
+  --accent:#FFB45E; --ok:#6FD29E; --bad:#FF8A80; --glow:#3A1F5C; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#07060B; --fg:#F2EFF7; --mute:#9A97A6; --line:#2A2733; --panel:#100E16;
+  --accent:#FFB45E; --ok:#6FD29E; --bad:#FF8A80; --glow:#3A1F5C; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--display);margin:0;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:48px}
+main{max-width:620px;margin:0 auto;display:flex;flex-direction:column;gap:28px}
+h1{font-size:clamp(34px,8vw,52px);line-height:1.02;letter-spacing:-.03em;font-weight:600;margin:0;text-wrap:balance}
+.lab{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+.spec{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.spec div{background:var(--panel);padding:14px 16px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.spec b{font-weight:600;font-size:18px;font-variant-numeric:tabular-nums}
+button{font:600 17px var(--display);letter-spacing:-.01em;color:var(--bg);background:var(--accent);border:0;border-radius:12px;padding:18px 22px;cursor:pointer;width:100%}
+button:focus-visible{outline:3px solid var(--fg);outline-offset:3px}
+button[disabled]{opacity:.55;cursor:default}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+#msg{min-height:1.4em;font-size:15px;color:var(--mute)}
+#msg.ok{color:var(--ok)} #msg.bad{color:var(--bad)}
+.hash{font-family:var(--mono);font-size:12px;color:var(--mute);overflow-wrap:anywhere}
+details{border-top:1px solid var(--line);padding-top:16px}
+summary{cursor:pointer;color:var(--mute);font-size:15px}
+ul{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+li a{font-family:var(--mono);font-size:13px;color:var(--fg)}
+@media (prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+
+<main>
+  <div class="lab">Full-quality original · byte-identical</div>
+  <h1>__TITLE__</h1>
+  <div class="spec">
+    <div><span class="lab">File</span><b style="overflow-wrap:anywhere;font-size:15px">__NAME__</b></div>
+    <div><span class="lab">Type</span><b>__EXT__</b></div>
+    <div><span class="lab">Size</span><b>__HUMAN__</b></div>
+  </div>
+
+  <div>
+    <button id="go" type="button">Download full-quality file</button>
+    <div class="bar" style="margin-top:14px"><i id="fill"></i></div>
+    <p id="msg" role="status">__N__ pieces are joined in your browser into the exact original file. Nothing is re-encoded.</p>
+  </div>
+
+  <div class="hash" id="hash">SHA-256 of the original: __SHA__</div>
+
+  <details>
+    <summary>If the button does not work, download the pieces</summary>
+    <p class="hash">Join them in order: <span style="user-select:all">cat p*.mp4 &gt; __NAME__</span></p>
+    <ul id="parts"></ul>
+  </details>
+</main>
+
+<script>
+const NAME = __NAME_JS__;
+const SHA = "__SHA__";
+const N = __N__, TOTAL = __TOTAL__;
+const $ = s => document.querySelector(s);
+const pn = i => "parts/p" + String(i).padStart(2, "0") + ".mp4";
+$("#parts").innerHTML = Array.from({length:N}, (_, i) => `<li><a href="${pn(i)}" target="_blank" rel="noopener">p${String(i).padStart(2,"0")}.mp4</a></li>`).join("");
+const msg = (t, c) => { const m = $("#msg"); m.textContent = t; m.className = c || ""; };
+const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+
+$("#go").addEventListener("click", async () => {
+  const btn = $("#go"); btn.disabled = true; msg("Starting…");
+  try {
+    const dl = await claude.use("downloads");
+    if (!dl) { msg("Saving is not available in this view. Open this page in a desktop browser, or use the pieces below.", "bad"); btn.disabled = false; return; }
+    const parts = []; let got = 0;
+    for (let i = 0; i < N; i++) {
+      msg(`Fetching piece ${i + 1} of ${N}…`);
+      const r = await fetch(pn(i)); if (!r.ok) throw new Error("piece " + (i + 1) + " failed (" + r.status + ")");
+      const b = await r.arrayBuffer(); parts.push(b); got += b.byteLength;
+      $("#fill").style.width = (got / TOTAL * 92).toFixed(1) + "%";
+    }
+    if (got !== TOTAL) throw new Error("size mismatch: " + got + " of " + TOTAL + " bytes");
+    const blob = new Blob(parts, { type: "video/mp4" });
+    let verified = false;
+    try {
+      msg("Verifying checksum…");
+      const h = hex(await crypto.subtle.digest("SHA-256", await blob.arrayBuffer()));
+      if (h !== SHA) throw new Error("checksum does not match the original");
+      verified = true;
+    } catch (e) { if (String(e.message).includes("does not match")) throw e; }
+    $("#fill").style.width = "100%";
+    msg(verified ? "Checksum verified. Choose where to save it…" : "Choose where to save it…", "ok");
+    await dl.save({ filename: NAME, data: blob });
+    msg(verified ? "Saved. Checksum matched the original, byte for byte." : "Saved.", "ok");
+  } catch (e) {
+    const code = e && e.code;
+    msg(code === "declined" ? "Save cancelled. Press the button to try again." :
+        code === "host_unavailable" ? "This app cannot save files. Open the page in a browser on a computer." :
+        "Could not finish: " + ((e && e.message) || "unknown error") + ". The pieces below always work.", "bad");
+  }
+  btn.disabled = false;
+});
+</script>

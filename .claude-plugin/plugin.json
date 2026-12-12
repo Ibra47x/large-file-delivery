@@ -1,0 +1,11 @@
+{
+  "name": "large-file-delivery",
+  "displayName": "Large file delivery",
+  "description": "Gets big files out of a sandboxed Claude session byte for byte: splits them into pieces on a private Artifact page that rejoins them in your browser, checks the SHA-256 and saves the identical original.",
+  "version": "1.0.0",
+  "author": { "name": "Ibra" },
+  "license": "MIT",
+  "homepage": "https://github.com/Ibra47x/large-file-delivery",
+  "repository": "https://github.com/Ibra47x/large-file-delivery",
+  "keywords": ["skill", "artifacts", "download", "large files", "sha256"]
+}

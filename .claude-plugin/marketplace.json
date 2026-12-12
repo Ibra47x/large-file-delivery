@@ -1,0 +1,11 @@
+{
+  "name": "large-file-delivery",
+  "owner": { "name": "Ibra" },
+  "plugins": [
+    {
+      "name": "large-file-delivery",
+      "source": "./",
+      "description": "Gets big files out of a sandboxed Claude session byte for byte, through a private Artifact page that rejoins and verifies them."
+    }
+  ]
+}
