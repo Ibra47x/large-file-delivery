@@ -86,17 +86,18 @@ $("#go").addEventListener("click", async () => {
     }
     if (got !== TOTAL) throw new Error("size mismatch: " + got + " of " + TOTAL + " bytes");
     const blob = new Blob(parts, { type: "video/mp4" });
-    let verified = false;
+    msg("Verifying checksum…");
+    let h;
     try {
-      msg("Verifying checksum…");
-      const h = hex(await crypto.subtle.digest("SHA-256", await blob.arrayBuffer()));
-      if (h !== SHA) throw new Error("checksum does not match the original");
-      verified = true;
-    } catch (e) { if (String(e.message).includes("does not match")) throw e; }
+      h = hex(await crypto.subtle.digest("SHA-256", await blob.arrayBuffer()));
+    } catch {
+      throw new Error("checksum verification unavailable; use the pieces and verify SHA-256 manually");
+    }
+    if (h !== SHA) throw new Error("checksum does not match the original");
     $("#fill").style.width = "100%";
-    msg(verified ? "Checksum verified. Choose where to save it…" : "Choose where to save it…", "ok");
+    msg("Checksum verified. Choose where to save it…", "ok");
     await dl.save({ filename: NAME, data: blob });
-    msg(verified ? "Saved. Checksum matched the original, byte for byte." : "Saved.", "ok");
+    msg("Saved. Checksum matched the original, byte for byte.", "ok");
   } catch (e) {
     const code = e && e.code;
     msg(code === "declined" ? "Save cancelled. Press the button to try again." :

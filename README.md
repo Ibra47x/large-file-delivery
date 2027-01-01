@@ -93,7 +93,7 @@ python3 -m unittest discover -s tests        # split, rejoin and compare, zip wr
 node --test tests/page_join.test.mjs         # runs the page's own download code against real pieces
 ```
 
-The Node test runs the generated page's script with a stand-in for the viewer's save call. It checks that the saved file matches the original byte for byte, that a corrupted piece is caught before saving, and that a cancelled save says so. The button itself has only been tried in the real claude.ai viewer by hand.
+The Node test runs the generated page's script with a stand-in for the viewer's save call. It checks that the saved file matches the original byte for byte, that a corrupted piece is caught before saving, that an unavailable checksum verifier blocks saving, and that a cancelled save says so. The button itself has only been tried in the real claude.ai viewer by hand.
 
 ## Tested on
 

@@ -8,10 +8,11 @@ import { createHash, randomBytes } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const here = path.dirname(new URL(import.meta.url).pathname);
+const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(here, "..", "skills", "large-file-delivery", "deliver.py");
-const python = process.env.PYTHON || "python3";
+const python = process.env.PYTHON || (process.platform === "win32" ? "python" : "python3");
 
 const made = [];
 after(() => made.forEach((d) => fs.rmSync(d, { recursive: true, force: true })));
@@ -34,7 +35,7 @@ function fakeDom() {
   return { els, document: { querySelector: (s) => (els[s] ??= el()) } };
 }
 
-async function runPage({ out, tamper = false, decline = false }) {
+async function runPage({ out, tamper = false, decline = false, checksumUnavailable = false }) {
   const html = fs.readFileSync(path.join(out, "index.html"), "utf8");
   const code = html.match(/<script>([\s\S]*)<\/script>/)[1];
   const { els, document } = fakeDom();
@@ -52,7 +53,8 @@ async function runPage({ out, tamper = false, decline = false }) {
     if (tamper && rel.endsWith("p00.mp4")) { buf = Buffer.from(buf); buf[0] ^= 0xff; }
     return new Response(buf);
   };
-  new Function("document", "claude", "fetch", code)(document, claude, fetch);
+  const crypto = checksumUnavailable ? { subtle: { digest: async () => { throw new Error("unavailable"); } } } : globalThis.crypto;
+  new Function("document", "claude", "fetch", "crypto", code)(document, claude, fetch, crypto);
   await els["#go"].handlers.click();
   return { saved, msg: els["#msg"].textContent, cls: els["#msg"].className };
 }
@@ -81,4 +83,12 @@ test("a declined save says so and can be retried", async () => {
   const { out } = buildPage(2_000_000);
   const { msg } = await runPage({ out, decline: true });
   assert.match(msg, /Save cancelled/);
+});
+
+test("a checksum that cannot be verified blocks saving", async () => {
+  const { out } = buildPage(256);
+  const { saved, msg, cls } = await runPage({ out, checksumUnavailable: true });
+  assert.equal(saved, null);
+  assert.match(msg, /checksum verification unavailable/);
+  assert.equal(cls, "bad");
 });
